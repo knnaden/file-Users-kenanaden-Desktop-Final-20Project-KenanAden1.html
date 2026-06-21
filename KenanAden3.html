@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Code Translator – Version 3</title>
+  <style>
+    *{box-sizing:border-box;margin:0;padding:0;}
+    body{font-family:Arial,sans-serif;background:#0F1117;color:#E2E8F0;height:100vh;overflow:hidden;display:flex;flex-direction:column;}
+
+    /* Header */
+    .header{display:flex;align-items:center;justify-content:space-between;padding:0 20px;height:52px;background:#0F1117;border-bottom:1px solid #1E2235;flex-shrink:0;}
+    .logo{font-size:1rem;font-weight:700;color:#C4B5FD;display:flex;align-items:center;gap:8px;}
+    .logo-icon{background:linear-gradient(135deg,#7C3AED,#4F46E5);width:26px;height:26px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:13px;}
+    .logo-sub{color:#475569;font-weight:400;font-size:0.78rem;}
+    .dict-toggle{padding:6px 14px;background:#1A1D27;border:1px solid #2D3150;border-radius:7px;color:#94A3B8;font-size:0.78rem;font-weight:600;cursor:pointer;transition:all 0.15s;font-family:Arial,sans-serif;}
+    .dict-toggle:hover,.dict-toggle.active{background:#251D3A;border-color:#7C3AED;color:#C4B5FD;}
+
+    /* Main */
+    .main{display:flex;flex:1;overflow:hidden;}
+
+    /* Editor */
+    .editor{display:flex;flex-direction:column;flex:1;min-width:0;overflow:hidden;}
+    .lang-bar{display:flex;align-items:flex-end;gap:8px;padding:10px 16px;background:#0F1117;border-bottom:1px solid #1E2235;flex-shrink:0;}
+    .lang-group{flex:1;}
+    .lang-label{font-size:0.68rem;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;color:#475569;margin-bottom:4px;}
+    select{width:100%;padding:7px 10px;background:#1A1D27;border:1px solid #2D3150;border-radius:7px;color:#C4B5FD;font-size:0.85rem;font-weight:600;font-family:Arial,sans-serif;outline:none;cursor:pointer;}
+    select:focus{border-color:#7C3AED;}
+    .swap-btn{width:34px;height:34px;background:#1A1D27;border:1px solid #2D3150;border-radius:50%;cursor:pointer;color:#64748B;font-size:16px;display:flex;align-items:center;justify-content:center;transition:all 0.2s;flex-shrink:0;margin-bottom:1px;font-family:Arial,sans-serif;}
+    .swap-btn:hover{background:#251D3A;border-color:#7C3AED;color:#C4B5FD;transform:rotate(180deg);}
+
+    .panes{display:flex;flex:1;overflow:hidden;}
+    .pane{flex:1;display:flex;flex-direction:column;min-width:0;overflow:hidden;}
+    .pane+.pane{border-left:1px solid #1E2235;}
+    .pane-header{display:flex;justify-content:space-between;align-items:center;padding:7px 14px;background:#13161F;border-bottom:1px solid #1E2235;flex-shrink:0;}
+    .pane-title{font-size:0.68rem;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;color:#475569;}
+    .pane-btn{padding:3px 9px;background:transparent;border:1px solid #2D3150;border-radius:5px;color:#64748B;font-size:0.68rem;cursor:pointer;font-family:Arial,sans-serif;transition:all 0.13s;}
+    .pane-btn:hover:not(:disabled){background:#1A1D27;color:#94A3B8;}
+    .pane-btn:disabled{opacity:0.35;cursor:not-allowed;}
+    textarea{flex:1;width:100%;padding:14px;background:#1A1D27;color:#E2E8F0;font-family:monospace;font-size:0.8rem;line-height:1.65;border:none;outline:none;resize:none;}
+    textarea::placeholder{color:#2D3150;}
+    .output-box{flex:1;padding:14px;background:#1A1D27;font-family:monospace;font-size:0.8rem;line-height:1.65;overflow-y:auto;white-space:pre-wrap;word-break:break-word;color:#A5B4FC;}
+    .output-box.empty{color:#2D3150;}
+    .output-box.err{color:#F87171;}
+
+    .translate-bar{display:flex;align-items:center;justify-content:center;padding:12px 16px;background:#0F1117;border-top:1px solid #1E2235;gap:10px;flex-shrink:0;}
+    .translate-btn{padding:10px 28px;background:linear-gradient(135deg,#7C3AED,#4F46E5);border:none;border-radius:9px;color:#fff;font-size:0.88rem;font-weight:700;cursor:pointer;transition:all 0.18s;box-shadow:0 4px 14px rgba(124,58,237,0.3);font-family:Arial,sans-serif;}
+    .translate-btn:hover:not(:disabled){transform:translateY(-1px);box-shadow:0 6px 18px rgba(124,58,237,0.45);}
+    .translate-btn:disabled{opacity:0.5;cursor:not-allowed;transform:none;}
+    .status{font-size:0.76rem;color:#475569;}
+    .status.ok{color:#10B981;} .status.err{color:#F87171;}
+    .dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:#10B981;margin-right:6px;animation:pulse 1.4s infinite;}
+    @keyframes pulse{0%,100%{opacity:1}50%{opacity:0.2}}
+
+    /* Dictionary */
+    .dict{width:290px;flex-shrink:0;background:#F9F6F0;border-left:1px solid #E5E0D8;display:flex;flex-direction:column;overflow:hidden;transition:width 0.22s ease;color:#1E1B16;}
+    .dict.closed{width:0;border:none;}
+    .dict-head{padding:12px 14px 8px;border-bottom:1px solid #E5E0D8;background:#F3EFE8;flex-shrink:0;}
+    .dict-head h2{font-size:0.72rem;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:#5C4D3A;margin-bottom:7px;}
+    .dict-search-wrap{position:relative;}
+    .dict-search{width:100%;padding:6px 10px 6px 28px;background:#fff;border:1px solid #D4CDBF;border-radius:7px;font-size:0.78rem;color:#1E1B16;outline:none;font-family:Arial,sans-serif;transition:border-color 0.15s;}
+    .dict-search:focus{border-color:#7C3AED;}
+    .search-ico{position:absolute;left:9px;top:8px;color:#A09080;font-size:12px;pointer-events:none;}
+    .dict-tabs{display:flex;gap:5px;padding:7px 12px;border-bottom:1px solid #E5E0D8;background:#F3EFE8;flex-shrink:0;overflow-x:auto;}
+    .tab-btn{padding:3px 9px;border-radius:20px;border:1px solid #D4CDBF;background:#fff;font-size:0.68rem;font-weight:700;cursor:pointer;white-space:nowrap;color:#5C4D3A;transition:all 0.13s;font-family:Arial,sans-serif;}
+    .tab-btn.active,.tab-btn:hover{background:#7C3AED;border-color:#7C3AED;color:#fff;}
+    .dict-list{flex:1;overflow-y:auto;padding:6px 0;}
+    .d-entry{padding:9px 14px;border-bottom:1px solid #EDE8E0;cursor:pointer;transition:background 0.1s;}
+    .d-entry:hover{background:#EDE8E0;}
+    .d-entry.sel{background:#E8E0F8;border-left:3px solid #7C3AED;}
+    .d-kw{font-family:monospace;font-size:0.78rem;font-weight:700;color:#7C3AED;margin-bottom:2px;}
+    .d-desc{font-size:0.7rem;color:#7A6A55;line-height:1.4;}
+    .dict-detail{border-top:2px solid #D4CDBF;background:#fff;padding:12px 14px;flex-shrink:0;max-height:42%;overflow-y:auto;}
+    .dict-detail h3{font-family:monospace;font-size:0.82rem;font-weight:700;color:#7C3AED;margin-bottom:3px;}
+    .d-type{display:inline-block;font-size:0.65rem;padding:1px 7px;border-radius:10px;background:#EDE8E0;color:#5C4D3A;font-weight:700;margin-bottom:7px;}
+    .d-full-desc{font-size:0.75rem;color:#3D3328;line-height:1.55;margin-bottom:8px;}
+    .d-ex-lbl{font-size:0.65rem;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;color:#A09080;margin-bottom:4px;}
+    .d-ex{background:#1A1D27;border-radius:5px;padding:9px 11px;font-family:monospace;font-size:0.72rem;color:#C4B5FD;white-space:pre;overflow-x:auto;}
+    .empty-dict{padding:16px 14px;color:#A09080;font-size:0.75rem;}
+
+    .toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#10B981;color:#fff;padding:7px 18px;border-radius:20px;font-size:0.78rem;font-weight:700;pointer-events:none;animation:fup 1.8s forwards;z-index:999;}
+    @keyframes fup{0%{opacity:0;transform:translateX(-50%) translateY(8px)}15%{opacity:1;transform:translateX(-50%) translateY(0)}75%{opacity:1}100%{opacity:0}}
+
+    ::-webkit-scrollbar{width:5px;height:5px;}
+    ::-webkit-scrollbar-thumb{background:#2D3150;border-radius:3px;}
+    .dict-list::-webkit-scrollbar-thumb,.dict-detail::-webkit-scrollbar-thumb{background:#C4B8A8;}
+  </style>
+</head>
+<body>
+
+<div class="header">
+  <div class="logo">
+    <div class="logo-icon">⇄</div>
+    CodeTranslate
+
+  </div>
+  <button class="dict-toggle" id="dictToggle" onclick="toggleDict()">📖 Dictionary ◂</button>
+</div>
+
+<div class="main">
+  <div class="editor">
+    <div class="lang-bar">
+      <div class="lang-group">
+        <div class="lang-label">From</div>
+        <select id="fromLang"></select>
+      </div>
+      <button class="swap-btn" onclick="swapLangs()" title="Swap">⇄</button>
+      <div class="lang-group">
+        <div class="lang-label">To</div>
+        <select id="toLang"></select>
+      </div>
+    </div>
+
+    <div class="panes">
+      <div class="pane">
+        <div class="pane-header">
+          <span class="pane-title" id="inLabel">Input</span>
+          <button class="pane-btn" onclick="clearAll()">Clear</button>
+        </div>
+        <textarea id="inputCode" placeholder="Paste your code here…"></textarea>
+      </div>
+      <div class="pane">
+        <div class="pane-header">
+          <span class="pane-title" id="outLabel">Output</span>
+          <button class="pane-btn" id="copyBtn" onclick="copyOut()" disabled>Copy</button>
+        </div>
+        <div class="output-box empty" id="outputBox">Translated code will appear here…</div>
+      </div>
+    </div>
+
+    <div class="translate-bar">
+      <button class="translate-btn" id="translateBtn" onclick="translate()">⇄ Translate Code</button>
+      <span class="status" id="statusMsg"></span>
+    </div>
+  </div>
+
+  <!-- Dictionary -->
+  <aside class="dict" id="dictPanel">
+    <div class="dict-head">
+      <h2>Syntax Dictionary</h2>
+      <div class="dict-search-wrap">
+        <span class="search-ico">🔍</span>
+        <input class="dict-search" id="dictSearch" placeholder="Search keyword…" oninput="renderDict()"/>
+      </div>
+    </div>
+    <div class="dict-tabs" id="dictTabs"></div>
+    <div class="dict-list" id="dictList"></div>
+    <div class="dict-detail" id="dictDetail" style="display:none"></div>
+  </aside>
+</div>
+
+<script>
+// ── Data ───────────────────────────────────────────────────────────────────
+const LANGS = ["Python","JavaScript","TypeScript","Java","C++","C#","Go","Rust","Ruby","PHP","Swift","Kotlin","R","MATLAB"];
+
+const DICT = {
+  Python:[
+    {kw:"def",type:"keyword",desc:"Defines a named function.",ex:"def greet(name):\n    return f'Hello, {name}'"},
+    {kw:"lambda",type:"keyword",desc:"Creates a short anonymous function.",ex:"square = lambda x: x ** 2"},
+    {kw:"list comprehension",type:"syntax",desc:"Compact syntax for building lists from iterables.",ex:"evens = [x for x in range(10) if x % 2 == 0]"},
+    {kw:"dict",type:"built-in",desc:"Key-value mapping. Keys must be hashable.",ex:"d = {'a': 1}\nd['b'] = 2"},
+    {kw:"with",type:"keyword",desc:"Context manager — ensures clean setup and teardown.",ex:"with open('file.txt') as f:\n    data = f.read()"},
+    {kw:"yield",type:"keyword",desc:"Turns a function into a lazy generator.",ex:"def counter():\n    for i in range(5): yield i"},
+    {kw:"*args / **kwargs",type:"syntax",desc:"Accept variable positional or keyword arguments.",ex:"def f(*args, **kwargs): print(args, kwargs)"},
+    {kw:"f-string",type:"syntax",desc:"Inline string interpolation with f'...'.",ex:"name = 'Alice'\nprint(f'Hello, {name}!')"},
+    {kw:"__init__",type:"method",desc:"Constructor — called when a class instance is created.",ex:"class Dog:\n    def __init__(self, name): self.name = name"},
+    {kw:"decorator",type:"syntax",desc:"A function that wraps another to modify its behavior.",ex:"@staticmethod\ndef my_func(): pass"},
+  ],
+  JavaScript:[
+    {kw:"const / let",type:"keyword",desc:"Block-scoped declarations. const prevents rebinding.",ex:"const PI = 3.14;\nlet count = 0;"},
+    {kw:"arrow function",type:"syntax",desc:"Concise function syntax; lexically binds `this`.",ex:"const add = (a, b) => a + b;"},
+    {kw:"Promise",type:"built-in",desc:"Represents a future async value.",ex:"fetch('/api').then(r => r.json());"},
+    {kw:"async / await",type:"keyword",desc:"Cleaner syntax over Promises.",ex:"async function get() {\n  const r = await fetch('/api');\n  return r.json();\n}"},
+    {kw:"destructuring",type:"syntax",desc:"Unpack values from objects or arrays.",ex:"const {name} = user;\nconst [first] = arr;"},
+    {kw:"spread (...)",type:"syntax",desc:"Expand an iterable into individual elements.",ex:"const merged = {...obj1, ...obj2};"},
+    {kw:"Map / Set",type:"built-in",desc:"Map: any-key dictionary. Set: unique values.",ex:"const m = new Map();\nm.set('key', 1);\nconst s = new Set([1,2,2]);"},
+    {kw:"optional chaining",type:"syntax",desc:"Safely access nested properties.",ex:"const city = user?.address?.city;"},
+    {kw:"template literal",type:"syntax",desc:"String interpolation with backticks.",ex:"const msg = `Hello, ${name}!`;"},
+    {kw:"prototype",type:"concept",desc:"Objects inherit from their prototype chain.",ex:"Animal.prototype.speak = function() {};"},
+  ],
+  TypeScript:[
+    {kw:"interface",type:"keyword",desc:"Defines the expected shape of an object.",ex:"interface User { id: number; name: string; }"},
+    {kw:"type alias",type:"keyword",desc:"Named type including unions and intersections.",ex:"type ID = string | number;"},
+    {kw:"generic <T>",type:"syntax",desc:"Parameterize types for reusable code.",ex:"function id<T>(x: T): T { return x; }"},
+    {kw:"enum",type:"keyword",desc:"Named constant set.",ex:"enum Dir { Up, Down, Left, Right }"},
+    {kw:"readonly",type:"modifier",desc:"Prevents reassignment after init.",ex:"interface P { readonly x: number; }"},
+    {kw:"utility types",type:"built-in",desc:"Partial, Required, Pick, Omit, Record — type transformers.",ex:"type P = Partial<User>;"},
+  ],
+  Java:[
+    {kw:"class",type:"keyword",desc:"Blueprint for objects. Everything lives in a class.",ex:"public class Animal {\n  String name;\n  Animal(String n) { this.name = n; }\n}"},
+    {kw:"interface",type:"keyword",desc:"Contract of methods a class must implement.",ex:"public interface Drawable { void draw(); }"},
+    {kw:"generics",type:"syntax",desc:"Type-parameterized collections and methods.",ex:"List<String> names = new ArrayList<>();"},
+    {kw:"stream API",type:"built-in",desc:"Functional operations on collections (Java 8+).",ex:"list.stream().filter(n -> n > 0).collect(Collectors.toList());"},
+    {kw:"try-catch",type:"keyword",desc:"Exception handling block.",ex:"try { op(); } catch (Exception e) { e.printStackTrace(); }"},
+    {kw:"@Override",type:"annotation",desc:"Compiler check that a method properly overrides a superclass method.",ex:"@Override\npublic String toString() { return name; }"},
+  ],
+  Go:[
+    {kw:"goroutine",type:"keyword",desc:"Lightweight concurrent function, launched with `go`.",ex:"go func() { fmt.Println(\"hi\") }()"},
+    {kw:"channel",type:"built-in",desc:"Typed pipe for goroutine communication.",ex:"ch := make(chan int)\ngo func() { ch <- 42 }()\nval := <-ch"},
+    {kw:"defer",type:"keyword",desc:"Runs a call when the surrounding function returns.",ex:"defer fmt.Println(\"done\")"},
+    {kw:"error handling",type:"pattern",desc:"Errors are values; check with `if err != nil`.",ex:"val, err := strconv.Atoi(s)\nif err != nil { log.Fatal(err) }"},
+    {kw:"interface",type:"keyword",desc:"Satisfied implicitly by any type with the required methods.",ex:"type Stringer interface { String() string }"},
+  ],
+  Rust:[
+    {kw:"ownership",type:"concept",desc:"Each value has one owner; dropped when it goes out of scope.",ex:"let s1 = String::from(\"hi\");\nlet s2 = s1; // s1 moved"},
+    {kw:"borrow &",type:"syntax",desc:"Reference that doesn't take ownership.",ex:"fn len(s: &String) -> usize { s.len() }"},
+    {kw:"match",type:"keyword",desc:"Exhaustive pattern matching — like a powerful switch.",ex:"match val {\n  1 => \"one\",\n  _ => \"other\",\n}"},
+    {kw:"Option<T>",type:"built-in",desc:"Some(T) or None — replaces null.",ex:"let x: Option<i32> = Some(5);"},
+    {kw:"Result<T,E>",type:"built-in",desc:"Ok(T) or Err(E) for error handling.",ex:"fn parse(s: &str) -> Result<i32, _> { s.parse() }"},
+  ],
+  Common:[
+    {kw:"loop / iteration",type:"concept",desc:"Repeating a block of code. Syntax varies by language.",ex:"// Python: for x in items:\n// JS: for (const x of items)\n// Java: for (T x : items)"},
+    {kw:"recursion",type:"concept",desc:"A function that calls itself until a base case is met.",ex:"function fib(n) {\n  if (n <= 1) return n;\n  return fib(n-1) + fib(n-2);\n}"},
+    {kw:"null / nil / None",type:"concept",desc:"Absence of a value — name varies by language.",ex:"// Python: None\n// JS/Java: null\n// Go: nil\n// Rust: Option::None"},
+    {kw:"type casting",type:"concept",desc:"Converting a value from one type to another.",ex:"// Python: int('42')\n// JS: Number('42')\n// Java: (int) 3.14"},
+    {kw:"higher-order function",type:"concept",desc:"A function that takes or returns another function.",ex:"// map, filter, reduce are common examples\narr.map(x => x * 2)"},
+  ]
+};
+
+// ── Setup ──────────────────────────────────────────────────────────────────
+const fromSel = document.getElementById('fromLang');
+const toSel   = document.getElementById('toLang');
+LANGS.forEach(l => { fromSel.add(new Option(l,l)); toSel.add(new Option(l,l)); });
+toSel.value = 'JavaScript';
+updateLabels();
+fromSel.onchange = toSel.onchange = updateLabels;
+
+// Dict tabs
+let activeDictLang = 'Python';
+let selectedEntry  = null;
+let dictOpen = true;
+const TAB_LANGS = ['Python','JavaScript','TypeScript','Java','Go','Rust','Common'];
+const tabsEl = document.getElementById('dictTabs');
+TAB_LANGS.forEach(l => {
+  const b = document.createElement('button');
+  b.className = 'tab-btn' + (l === activeDictLang ? ' active' : '');
+  b.textContent = l;
+  b.onclick = () => { activeDictLang = l; selectedEntry = null; document.getElementById('dictDetail').style.display='none'; document.querySelectorAll('.tab-btn').forEach(x=>x.classList.remove('active')); b.classList.add('active'); renderDict(); };
+  tabsEl.appendChild(b);
+});
+renderDict();
+
+// ── Functions ──────────────────────────────────────────────────────────────
+function updateLabels() {
+  document.getElementById('inLabel').textContent  = fromSel.value + ' — Input';
+  document.getElementById('outLabel').textContent = toSel.value  + ' — Output';
+  document.getElementById('translateBtn').textContent = '⇄ Translate to ' + toSel.value;
+}
+
+function swapLangs() {
+  const tmp = fromSel.value; fromSel.value = toSel.value; toSel.value = tmp;
+  const prev = document.getElementById('outputBox').dataset.code || '';
+  document.getElementById('inputCode').value = prev;
+  clearOutput(); updateLabels();
+}
+
+function clearAll() { document.getElementById('inputCode').value = ''; clearOutput(); }
+function clearOutput() {
+  const b = document.getElementById('outputBox');
+  b.textContent = 'Translated code will appear here…'; b.className = 'output-box empty'; b.dataset.code = '';
+  document.getElementById('copyBtn').disabled = true;
+  document.getElementById('statusMsg').textContent = '';
+  document.getElementById('statusMsg').className = 'status';
+}
+
+async function translate() {
+  const from = fromSel.value, to = toSel.value;
+  const code = document.getElementById('inputCode').value.trim();
+  if (!code) return;
+  const outBox = document.getElementById('outputBox');
+  const btn    = document.getElementById('translateBtn');
+  const status = document.getElementById('statusMsg');
+  outBox.className = 'output-box'; outBox.textContent = ''; btn.disabled = true;
+  document.getElementById('copyBtn').disabled = true;
+  status.innerHTML = '<span class="dot"></span>Translating…'; status.className = 'status';
+
+  const prompt = `Translate the following ${from} code to ${to}. Return ONLY the translated code — no explanation, no markdown fences.\n\n${from} code:\n${code}\n\n${to} translation:`;
+  try {
+    const res  = await fetch('https://api.anthropic.com/v1/messages', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({model:'claude-sonnet-4-6',max_tokens:1000,messages:[{role:'user',content:prompt}]})
+    });
+    const data = await res.json();
+    if (data.error) throw new Error(data.error.message);
+    const text = data.content.map(b=>b.text||'').join('').replace(/^```[\w]*\n?/gm,'').replace(/^```$/gm,'').trim();
+    outBox.textContent = text; outBox.dataset.code = text; outBox.className = 'output-box';
+    document.getElementById('copyBtn').disabled = false;
+    status.textContent = '✓ Done'; status.className = 'status ok';
+  } catch(e) {
+    outBox.textContent = 'Error: ' + e.message; outBox.className = 'output-box err';
+    status.textContent = 'Failed.'; status.className = 'status err';
+  } finally { btn.disabled = false; }
+}
+
+function copyOut() {
+  const t = document.getElementById('outputBox').dataset.code;
+  if (!t) return;
+  navigator.clipboard.writeText(t).then(() => {
+    const el = document.createElement('div'); el.className = 'toast'; el.textContent = '✓ Copied'; document.body.appendChild(el); setTimeout(()=>el.remove(),1900);
+  });
+}
+
+function toggleDict() {
+  dictOpen = !dictOpen;
+  const panel = document.getElementById('dictPanel');
+  const btn   = document.getElementById('dictToggle');
+  panel.className = 'dict' + (dictOpen ? '' : ' closed');
+  btn.className   = 'dict-toggle' + (dictOpen ? ' active' : '');
+  btn.textContent = '📖 Dictionary ' + (dictOpen ? '◂' : '▸');
+}
+
+function renderDict() {
+  const q       = document.getElementById('dictSearch').value.toLowerCase();
+  const entries = (DICT[activeDictLang] || []).filter(e => !q || e.kw.toLowerCase().includes(q) || e.desc.toLowerCase().includes(q));
+  const list    = document.getElementById('dictList');
+  if (!entries.length) { list.innerHTML = '<div class="empty-dict">No matches found.</div>'; return; }
+  list.innerHTML = entries.map((e,i) =>
+    `<div class="d-entry${selectedEntry===e?' sel':''}" onclick="selectEntry(${i})" data-idx="${i}">
+      <div class="d-kw">${e.kw}</div>
+      <div class="d-desc">${e.desc.slice(0,62)}${e.desc.length>62?'…':''}</div>
+    </div>`
+  ).join('');
+  // re-attach click handlers
+  list.querySelectorAll('.d-entry').forEach((el,i) => {
+    el.onclick = () => {
+      const entry = entries[i];
+      if (selectedEntry === entry) { selectedEntry = null; document.getElementById('dictDetail').style.display='none'; renderDict(); return; }
+      selectedEntry = entry;
+      showDetail(entry);
+      renderDict();
+    };
+  });
+}
+
+function showDetail(e) {
+  const d = document.getElementById('dictDetail');
+  d.style.display = 'block';
+  d.innerHTML = `<h3>${e.kw}</h3><span class="d-type">${e.type}</span><div class="d-full-desc">${e.desc}</div><div class="d-ex-lbl">Example</div><div class="d-ex">${e.ex}</div>`;
+}
+</script>
+</body>
+</html>

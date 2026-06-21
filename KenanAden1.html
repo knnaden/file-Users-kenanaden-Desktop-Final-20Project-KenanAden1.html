@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Code Translator – Version 1</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: Arial, sans-serif; background: #0F1117; color: #E2E8F0; min-height: 100vh; display: flex; flex-direction: column; align-items: center; padding: 32px 16px; }
+    h1 { font-size: 1.6rem; margin-bottom: 4px; color: #C4B5FD; }
+    .subtitle { color: #475569; font-size: 0.85rem; margin-bottom: 28px; }
+    .card { background: #1A1D27; border-radius: 12px; padding: 28px; width: 100%; max-width: 720px; border: 1px solid #1E2235; }
+    label { display: block; font-size: 0.8rem; color: #64748B; font-weight: 600; text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 6px; }
+    select { width: 100%; padding: 9px 12px; background: #13161F; border: 1px solid #2D3150; border-radius: 7px; color: #C4B5FD; font-size: 0.9rem; font-family: Arial, sans-serif; outline: none; margin-bottom: 18px; }
+    .row { display: flex; gap: 16px; margin-bottom: 18px; }
+    .row > div { flex: 1; }
+    textarea { width: 100%; padding: 12px; background: #13161F; border: 1px solid #2D3150; border-radius: 7px; color: #E2E8F0; font-family: monospace; font-size: 0.85rem; line-height: 1.6; resize: vertical; min-height: 160px; outline: none; }
+    textarea::placeholder { color: #2D3150; }
+    button { width: 100%; padding: 12px; background: linear-gradient(135deg, #7C3AED, #4F46E5); border: none; border-radius: 9px; color: #fff; font-size: 1rem; font-weight: bold; cursor: pointer; margin-top: 6px; transition: opacity 0.2s; }
+    button:hover:not(:disabled) { opacity: 0.88; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    #output { margin-top: 20px; padding: 14px; background: #13161F; border: 1px solid #2D3150; border-radius: 7px; font-family: monospace; font-size: 0.85rem; line-height: 1.6; white-space: pre-wrap; min-height: 60px; color: #A5B4FC; display: none; }
+    .error { color: #F87171; }
+    .loading { color: #7C3AED; font-style: italic; }
+  </style>
+</head>
+<body>
+  <h1>⇄ Code Translator</h1>
+
+
+  <div class="card">
+    <div class="row">
+      <div>
+        <label for="fromLang">From Language</label>
+        <select id="fromLang"></select>
+      </div>
+      <div>
+        <label for="toLang">To Language</label>
+        <select id="toLang"></select>
+      </div>
+    </div>
+
+    <label for="inputCode">Your Code</label>
+    <textarea id="inputCode" placeholder="Paste your code here…"></textarea>
+
+    <button id="translateBtn" onclick="translate()">Translate Code</button>
+
+    <div id="output"></div>
+  </div>
+
+  <script>
+    const LANGUAGES = ["Python","JavaScript","TypeScript","Java","C++","C#","Go","Rust","Ruby","PHP","Swift","Kotlin"];
+
+    const fromSel = document.getElementById('fromLang');
+    const toSel   = document.getElementById('toLang');
+    LANGUAGES.forEach((l, i) => {
+      fromSel.add(new Option(l, l));
+      toSel.add(new Option(l, l));
+    });
+    toSel.value = "JavaScript";
+
+    async function translate() {
+      const from  = fromSel.value;
+      const to    = toSel.value;
+      const code  = document.getElementById('inputCode').value.trim();
+      const outEl = document.getElementById('output');
+      const btn   = document.getElementById('translateBtn');
+
+      if (!code) return;
+
+      outEl.style.display = 'block';
+      outEl.className = 'loading';
+      outEl.textContent = 'Translating…';
+      btn.disabled = true;
+
+      const prompt = `Translate the following ${from} code to ${to}. Return ONLY the translated code with no explanation or markdown fences.\n\n${from} code:\n${code}\n\n${to} translation:`;
+
+      try {
+        const res  = await fetch("https://api.anthropic.com/v1/messages", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ model: "claude-sonnet-4-6", max_tokens: 1000, messages: [{ role: "user", content: prompt }] })
+        });
+        const data = await res.json();
+        if (data.error) throw new Error(data.error.message);
+        const text = data.content.map(b => b.text || '').join('').replace(/^```[\w]*\n?/gm,'').replace(/^```$/gm,'').trim();
+        outEl.className = '';
+        outEl.textContent = text;
+      } catch(e) {
+        outEl.className = 'error';
+        outEl.textContent = 'Error: ' + e.message;
+      } finally {
+        btn.disabled = false;
+      }
+    }
+  </script>
+</body>
+</html>

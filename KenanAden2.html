@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Code Translator – Version 2</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: Arial, sans-serif; background: #0F1117; color: #E2E8F0; min-height: 100vh; display: flex; flex-direction: column; align-items: center; padding: 32px 16px; }
+    h1 { font-size: 1.6rem; color: #C4B5FD; margin-bottom: 4px; }
+    .subtitle { color: #475569; font-size: 0.85rem; margin-bottom: 28px; }
+    .card { background: #1A1D27; border-radius: 14px; padding: 28px; width: 100%; max-width: 820px; border: 1px solid #1E2235; }
+
+    /* Language bar */
+    .lang-bar { display: flex; align-items: flex-end; gap: 10px; margin-bottom: 20px; }
+    .lang-group { flex: 1; }
+    .lang-label { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.8px; color: #475569; margin-bottom: 5px; }
+    select { width: 100%; padding: 9px 12px; background: #13161F; border: 1px solid #2D3150; border-radius: 8px; color: #C4B5FD; font-size: 0.9rem; font-weight: 600; font-family: Arial, sans-serif; outline: none; cursor: pointer; transition: border-color 0.15s; }
+    select:hover, select:focus { border-color: #7C3AED; }
+    .swap-btn { width: 38px; height: 38px; background: #13161F; border: 1px solid #2D3150; border-radius: 50%; cursor: pointer; color: #64748B; font-size: 18px; display: flex; align-items: center; justify-content: center; transition: all 0.2s; flex-shrink: 0; margin-bottom: 1px; }
+    .swap-btn:hover { background: #251D3A; border-color: #7C3AED; color: #C4B5FD; transform: rotate(180deg); }
+
+    /* Panes */
+    .panes { display: flex; gap: 14px; margin-bottom: 16px; }
+    .pane { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+    .pane-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+    .pane-title { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.8px; color: #475569; }
+    .pane-btn { padding: 3px 10px; background: transparent; border: 1px solid #2D3150; border-radius: 5px; color: #64748B; font-size: 0.72rem; cursor: pointer; font-family: Arial, sans-serif; transition: all 0.15s; }
+    .pane-btn:hover:not(:disabled) { background: #13161F; color: #94A3B8; }
+    .pane-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    textarea { flex: 1; width: 100%; padding: 12px; background: #13161F; border: 1px solid #2D3150; border-radius: 8px; color: #E2E8F0; font-family: monospace; font-size: 0.82rem; line-height: 1.65; resize: none; min-height: 200px; outline: none; transition: border-color 0.15s; }
+    textarea:focus { border-color: #7C3AED; background: #141720; }
+    textarea::placeholder { color: #2D3150; }
+    .output-box { flex: 1; width: 100%; padding: 12px; background: #13161F; border: 1px solid #2D3150; border-radius: 8px; font-family: monospace; font-size: 0.82rem; line-height: 1.65; min-height: 200px; white-space: pre-wrap; word-break: break-word; color: #A5B4FC; overflow-y: auto; }
+    .output-box.empty { color: #2D3150; }
+    .output-box.error-state { color: #F87171; }
+
+    /* Translate btn */
+    .translate-btn { width: 100%; padding: 12px; background: linear-gradient(135deg, #7C3AED, #4F46E5); border: none; border-radius: 10px; color: #fff; font-size: 0.95rem; font-weight: bold; cursor: pointer; transition: all 0.2s; box-shadow: 0 4px 16px rgba(124,58,237,0.28); font-family: Arial, sans-serif; }
+    .translate-btn:hover:not(:disabled) { box-shadow: 0 6px 20px rgba(124,58,237,0.45); transform: translateY(-1px); }
+    .translate-btn:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
+
+    /* Status */
+    .status-row { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 10px; min-height: 20px; }
+    .status-dot { width: 7px; height: 7px; border-radius: 50%; background: #10B981; animation: pulse 1.4s infinite; }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.25} }
+    .status-text { font-size: 0.78rem; color: #475569; }
+
+    /* Toast */
+    .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: #10B981; color:#fff; padding: 8px 20px; border-radius: 20px; font-size: 0.8rem; font-weight: 600; pointer-events: none; animation: fadeUp 1.8s forwards; z-index: 99; }
+    @keyframes fadeUp { 0%{opacity:0;transform:translateX(-50%) translateY(8px)} 15%{opacity:1;transform:translateX(-50%) translateY(0)} 75%{opacity:1} 100%{opacity:0} }
+
+    @media(max-width:580px){ .panes{flex-direction:column;} .lang-bar{flex-wrap:wrap;} }
+  </style>
+</head>
+<body>
+  <h1>⇄ Code Translator</h1>
+
+
+  <div class="card">
+    <div class="lang-bar">
+      <div class="lang-group">
+        <div class="lang-label">From</div>
+        <select id="fromLang"></select>
+      </div>
+      <button class="swap-btn" onclick="swapLangs()" title="Swap languages">⇄</button>
+      <div class="lang-group">
+        <div class="lang-label">To</div>
+        <select id="toLang"></select>
+      </div>
+    </div>
+
+    <div class="panes">
+      <div class="pane">
+        <div class="pane-header">
+          <span class="pane-title" id="inputLabel">Input</span>
+          <button class="pane-btn" onclick="clearAll()">Clear</button>
+        </div>
+        <textarea id="inputCode" placeholder="Paste your code here…"></textarea>
+      </div>
+      <div class="pane">
+        <div class="pane-header">
+          <span class="pane-title" id="outputLabel">Output</span>
+          <button class="pane-btn" id="copyBtn" onclick="copyOutput()" disabled>Copy</button>
+        </div>
+        <div class="output-box empty" id="outputBox">Translated code will appear here…</div>
+      </div>
+    </div>
+
+    <button class="translate-btn" id="translateBtn" onclick="translate()">⇄ Translate Code</button>
+    <div class="status-row" id="statusRow"></div>
+  </div>
+
+  <script>
+    const LANGS = ["Python","JavaScript","TypeScript","Java","C++","C#","Go","Rust","Ruby","PHP","Swift","Kotlin","R","MATLAB"];
+    const fromSel = document.getElementById('fromLang');
+    const toSel   = document.getElementById('toLang');
+    LANGS.forEach(l => { fromSel.add(new Option(l,l)); toSel.add(new Option(l,l)); });
+    toSel.value = "JavaScript";
+    updateLabels();
+
+    fromSel.onchange = toSel.onchange = updateLabels;
+    function updateLabels() {
+      document.getElementById('inputLabel').textContent  = fromSel.value + ' — Input';
+      document.getElementById('outputLabel').textContent = toSel.value  + ' — Output';
+      document.getElementById('translateBtn').textContent = '⇄ Translate to ' + toSel.value;
+    }
+
+    function swapLangs() {
+      const tmp = fromSel.value;
+      fromSel.value = toSel.value;
+      toSel.value = tmp;
+      const outBox = document.getElementById('outputBox');
+      const wasOutput = outBox.dataset.code || '';
+      document.getElementById('inputCode').value = wasOutput;
+      clearOutput();
+      updateLabels();
+    }
+
+    function clearAll() {
+      document.getElementById('inputCode').value = '';
+      clearOutput();
+    }
+    function clearOutput() {
+      const b = document.getElementById('outputBox');
+      b.textContent = 'Translated code will appear here…';
+      b.className = 'output-box empty';
+      b.dataset.code = '';
+      document.getElementById('copyBtn').disabled = true;
+      document.getElementById('statusRow').innerHTML = '';
+    }
+
+    async function translate() {
+      const from = fromSel.value, to = toSel.value;
+      const code = document.getElementById('inputCode').value.trim();
+      if (!code) return;
+      if (from === to) { showStatus('Source and target language are the same.', true); return; }
+
+      const outBox = document.getElementById('outputBox');
+      const btn    = document.getElementById('translateBtn');
+
+      outBox.className = 'output-box';
+      outBox.textContent = '';
+      btn.disabled = true;
+      document.getElementById('copyBtn').disabled = true;
+      showStatus('Translating…', false, true);
+
+      const prompt = `Translate the following ${from} code to ${to}. Return ONLY the translated code — no explanation, no markdown fences.\n\n${from} code:\n${code}\n\n${to} translation:`;
+
+      try {
+        const res  = await fetch("https://api.anthropic.com/v1/messages", {
+          method:"POST", headers:{"Content-Type":"application/json"},
+          body: JSON.stringify({ model:"claude-sonnet-4-6", max_tokens:1000, messages:[{role:"user",content:prompt}] })
+        });
+        const data = await res.json();
+        if (data.error) throw new Error(data.error.message);
+        const text = data.content.map(b=>b.text||'').join('').replace(/^```[\w]*\n?/gm,'').replace(/^```$/gm,'').trim();
+        outBox.textContent = text;
+        outBox.dataset.code = text;
+        outBox.className = 'output-box';
+        document.getElementById('copyBtn').disabled = false;
+        showStatus('Translation complete ✓');
+      } catch(e) {
+        outBox.textContent = 'Error: ' + e.message;
+        outBox.className = 'output-box error-state';
+        showStatus('Translation failed.', true);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    function showStatus(msg, isError, loading) {
+      const row = document.getElementById('statusRow');
+      if (loading) {
+        row.innerHTML = `<span class="status-dot"></span><span class="status-text">${msg}</span>`;
+      } else {
+        row.innerHTML = `<span class="status-text" style="color:${isError?'#F87171':'#10B981'}">${msg}</span>`;
+      }
+    }
+
+    function copyOutput() {
+      const text = document.getElementById('outputBox').dataset.code;
+      if (!text) return;
+      navigator.clipboard.writeText(text).then(() => {
+        const t = document.createElement('div');
+        t.className = 'toast';
+        t.textContent = '✓ Copied to clipboard';
+        document.body.appendChild(t);
+        setTimeout(() => t.remove(), 1900);
+      });
+    }
+  </script>
+</body>
+</html>
